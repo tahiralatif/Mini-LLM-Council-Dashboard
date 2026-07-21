@@ -217,11 +217,15 @@ async def health():
 
 
 # ---------------------------------------------------------------
-# Serve the frontend (public/index.html) for local development.
-# On Vercel, files in public/ are served directly by Vercel's CDN
-# and never reach this function at all, so this mount is only
-# used when you run this app locally with uvicorn.
+# Serve the frontend (public/index.html) for local development only.
+# On Vercel, files in public/ are served directly by Vercel's CDN and
+# this function never sees that folder at all — mounting it there
+# would crash the function on startup. So we only mount it when the
+# folder is actually present (i.e. when running locally with uvicorn).
 # ---------------------------------------------------------------
+import os  # noqa: E402
+
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-app.mount("/", StaticFiles(directory="public", html=True), name="public")
+if os.path.isdir("public"):
+    app.mount("/", StaticFiles(directory="public", html=True), name="public")
