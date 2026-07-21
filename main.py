@@ -26,6 +26,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 load_dotenv()
@@ -209,23 +210,7 @@ async def mistral_endpoint(req: PromptRequest):
     return {"response": text}
 
 
-
-@app.get("/api/health")
-async def health():
-    """Simple check to confirm the API is reachable."""
-    return {"status": "ok"}
-
-
 # ---------------------------------------------------------------
-# Serve the frontend (public/index.html) for local development only.
-# On Vercel, files in public/ are served directly by Vercel's CDN and
-# this function never sees that folder at all — mounting it there
-# would crash the function on startup. So we only mount it when the
-# folder is actually present (i.e. when running locally with uvicorn).
+# Serve the static frontend (index.html) at the root path.
 # ---------------------------------------------------------------
-import os  # noqa: E402
-
-from fastapi.staticfiles import StaticFiles  # noqa: E402
-
-if os.path.isdir("public"):
-    app.mount("/", StaticFiles(directory="public", html=True), name="public")
+app.mount("/", StaticFiles(directory="static", html=True), name="static")

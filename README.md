@@ -22,13 +22,11 @@ Browser (index.html)  --->  Your backend (main.py)  --->  Gemini / OpenRouter / 
 
 ## Files
 
-- `main.py` — FastAPI backend. Proxies requests to each provider.
-- `public/index.html` — the dashboard UI. On Vercel this is served
-  directly by Vercel's CDN; locally, `main.py` serves it too so
-  `uv run uvicorn main:app` just works.
-- `vercel.json` — tells Vercel to route `/api/*` to the FastAPI
-  function and serve everything else (i.e. `public/`) as static files.
-- `pyproject.toml` / `requirements.txt` — Python dependencies.
+- `main.py` — FastAPI backend. Proxies requests to each provider and
+  serves the frontend.
+- `static/index.html` — the dashboard UI (place it in a `static/` folder
+  next to `main.py`, which is already done in this download).
+- `requirements.txt` — Python dependencies.
 - `.env.example` — template for your real keys. Copy to `.env`.
 
 ## Run it locally
@@ -53,38 +51,10 @@ uvicorn main:app --reload --port 8000
 
 Then open `http://localhost:8000` in your browser.
 
-## Deploying to Vercel
+## Deploying it so others can use it
 
-Vercel can run this directly — it auto-detects `main.py` as a FastAPI
-entrypoint and serves everything in `public/` as static files via its CDN,
-never touching the Python function for those requests.
-
-1. Push this folder to a GitHub repo (make sure `.env` is in `.gitignore`
-   and never committed).
-2. Go to vercel.com → New Project → import that repo.
-3. Before the first deploy (or after, in Project → Settings →
-   Environment Variables), add:
-   - `GEMINI_API_KEY`
-   - `OPENROUTER_API_KEY`
-   - `GROQ_API_KEY`
-   - `MISTRAL_API_KEY`
-   - optionally `GEMINI_MODEL`, `OPENROUTER_MODEL`, `GROQ_MODEL`,
-     `MISTRAL_MODEL` if you want to override the defaults
-4. Deploy. Vercel gives you a URL like `your-project.vercel.app` —
-   open it and the dashboard should work exactly like it did locally.
-
-Notes specific to Vercel:
-- `vercel.json` sets `maxDuration: 60` for the function so slower model
-  responses have time to come back. If a provider is still timing out,
-  raise this value (Pro plans support longer durations).
-- Vercel functions are stateless serverless calls, not a persistent
-  server — this is fine for this dashboard since every request is
-  independent, but it's worth knowing if you build on top of this later.
-
-## Deploying elsewhere (Render, Railway, Fly.io, a VPS)
-
-These run a real persistent server, so there's no function timeout to
-worry about. The important parts wherever you deploy:
+Any host that can run a Python/FastAPI app works (Render, Railway, Fly.io,
+a VPS, etc.). The important part wherever you deploy:
 
 1. Set `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, and
    `MISTRAL_API_KEY` as environment variables / secrets in your hosting
