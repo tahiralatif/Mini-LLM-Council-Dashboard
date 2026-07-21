@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mini LLM Council Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --border: #2a2f3a;
+    --text: #e8e9ee;
+    --muted: #9aa0ac;
+    --accent: #6c8cff;
+    --gemini: #4285f4;
+    --openrouter: #8e6cff;
+    --groq: #f5a623;
+    --mistral: #ff6b4a;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  header h1 {
+    margin: 0 0 6px 0;
+    font-size: 28px;
+  }
+
+  header p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .prompt-section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 100px;
+    resize: vertical;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 12px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+
+  textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  #askBtn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  #askBtn:hover { opacity: 0.9; }
+  #askBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  #loadingMsg {
+    color: var(--muted);
+    font-size: 14px;
+    display: none;
+  }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-height: 160px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot.gemini { background: var(--gemini); }
+  .dot.openrouter { background: var(--openrouter); }
+  .dot.groq { background: var(--groq); }
+  .dot.mistral { background: var(--mistral); }
+
+  .card-header h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+
+  .card-body {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+
+  .card-body.filled { color: var(--text); }
+  .card-body.error { color: #ff8080; }
+
+  section.panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+
+  section.panel h2 {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+    color: var(--accent);
+  }
+
+  #suggestionsBody,
+  #verdictBody {
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  pre#jsonOutput {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 12px;
+    color: #b7f5c4;
+    overflow-x: auto;
+    max-height: 320px;
+  }
+
+  @media (max-width: 600px) {
+    body { padding: 12px; }
+    header h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <h1>Mini LLM Council Dashboard</h1>
+    <p>Ask one prompt, compare answers from Gemini, OpenRouter, Groq, and Mistral side by side.</p>
+  </header>
+
+  <div class="prompt-section">
+    <textarea id="promptInput" placeholder="Type your question or prompt for the council..."></textarea>
+    <div class="actions">
+      <button id="askBtn">Ask Council</button>
+      <span id="loadingMsg">Consulting the council... please wait</span>
+    </div>
+  </div>
+
+  <div class="cards-grid">
+    <div class="card">
+      <div class="card-header">
+        <span class="dot gemini"></span>
+        <h3>Gemini</h3>
+      </div>
+      <div class="card-body" id="geminiCard">Waiting for a prompt...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="dot openrouter"></span>
+        <h3>OpenRouter</h3>
+      </div>
+      <div class="card-body" id="openrouterCard">Waiting for a prompt...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="dot groq"></span>
+        <h3>Groq</h3>
+      </div>
+      <div class="card-body" id="groqCard">Waiting for a prompt...</div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="dot mistral"></span>
+        <h3>Mistral</h3>
+      </div>
+      <div class="card-body" id="mistralCard">Waiting for a prompt...</div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Suggestions</h2>
+    <div id="suggestionsBody">Suggestions from the council will appear here after you ask a question.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Final Verdict</h2>
+    <div id="verdictBody">The combined verdict will appear here once all models have responded.</div>
+  </section>
+
+  <section class="panel">
+    <h2>JSON Output</h2>
+    <pre id="jsonOutput">{}</pre>
+  </section>
+
+</div>
+
+<script>
+  // ---------------------------------------------------------
+  // IMPORTANT: this frontend never touches real API keys.
+  // It only talks to our own backend (main.py), which holds the
+  // real Gemini / OpenRouter / Groq / Mistral keys server-side
+  // in a .env file. That is the only safe place for real keys
+  // to live once this page is shared or deployed publicly.
+  // ---------------------------------------------------------
+  const BACKEND_BASE_URL = ""; // same origin as this page; set to your API host if hosted separately
+
+  const promptInput = document.getElementById("promptInput");
+  const askBtn = document.getElementById("askBtn");
+  const loadingMsg = document.getElementById("loadingMsg");
+
+  const geminiCard = document.getElementById("geminiCard");
+  const openrouterCard = document.getElementById("openrouterCard");
+  const groqCard = document.getElementById("groqCard");
+  const mistralCard = document.getElementById("mistralCard");
+
+  const suggestionsBody = document.getElementById("suggestionsBody");
+  const verdictBody = document.getElementById("verdictBody");
+  const jsonOutput = document.getElementById("jsonOutput");
+
+  // ---------------------------------------------------------
+  // One async fetch function per model. Each calls our backend
+  // proxy route, not the provider directly.
+  // ---------------------------------------------------------
+
+  async function fetchGemini(prompt) {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/gemini`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Gemini request failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.response;
+  }
+
+  async function fetchOpenRouter(prompt) {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/openrouter`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `OpenRouter request failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.response;
+  }
+
+  async function fetchGroq(prompt) {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/groq`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Groq request failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.response;
+  }
+
+  async function fetchMistral(prompt) {
+    const response = await fetch(`${BACKEND_BASE_URL}/api/mistral`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || `Mistral request failed with status ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.response;
+  }
+
+  // ---------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------
+
+  function renderCard(cardEl, text, isError = false) {
+    cardEl.textContent = text;
+    cardEl.classList.toggle("filled", !isError);
+    cardEl.classList.toggle("error", isError);
+  }
+
+  function buildSuggestions(results) {
+    const successful = Object.entries(results).filter(([, r]) => r.ok);
+    if (successful.length === 0) {
+      return "No models returned a usable response, so no suggestions could be generated.";
+    }
+    return successful
+      .map(([model]) => `- Consider ${model}'s answer for a different angle on your prompt.`)
+      .join("\n");
+  }
+
+  function buildVerdict(results) {
+    const successful = Object.entries(results).filter(([, r]) => r.ok);
+    const failed = Object.entries(results).filter(([, r]) => !r.ok);
+
+    let verdict = `${successful.length} of ${Object.keys(results).length} models responded successfully.`;
+    if (successful.length > 0) {
+      verdict += `\nMost complete answer: ${successful[0][0]}.`;
+    }
+    if (failed.length > 0) {
+      verdict += `\nModels that failed: ${failed.map(([m]) => m).join(", ")}.`;
+    }
+    return verdict;
+  }
+
+  // ---------------------------------------------------------
+  // Main handler
+  // ---------------------------------------------------------
+  async function askCouncil() {
+    const prompt = promptInput.value.trim();
+
+    if (!prompt) {
+      alert("Please enter a prompt before asking the council.");
+      return;
+    }
+
+    askBtn.disabled = true;
+    loadingMsg.style.display = "inline";
+
+    renderCard(geminiCard, "Waiting for response...");
+    renderCard(openrouterCard, "Waiting for response...");
+    renderCard(groqCard, "Waiting for response...");
+    renderCard(mistralCard, "Waiting for response...");
+
+    suggestionsBody.textContent = "Gathering suggestions...";
+    verdictBody.textContent = "Waiting for all responses...";
+    jsonOutput.textContent = "{}";
+
+    const modelCalls = [
+      { name: "Gemini", card: geminiCard, fn: fetchGemini },
+      { name: "OpenRouter", card: openrouterCard, fn: fetchOpenRouter },
+      { name: "Groq", card: groqCard, fn: fetchGroq },
+      { name: "Mistral", card: mistralCard, fn: fetchMistral }
+    ];
+
+    const results = {};
+
+    await Promise.all(
+      modelCalls.map(async ({ name, card, fn }) => {
+        try {
+          const text = await fn(prompt);
+          renderCard(card, text, false);
+          results[name] = { ok: true, response: text };
+        } catch (err) {
+          const message = `Error: ${err.message}`;
+          renderCard(card, message, true);
+          results[name] = { ok: false, error: err.message };
+        }
+      })
+    );
+
+    suggestionsBody.textContent = buildSuggestions(results);
+    verdictBody.textContent = buildVerdict(results);
+    jsonOutput.textContent = JSON.stringify(
+      { prompt, timestamp: new Date().toISOString(), results },
+      null,
+      2
+    );
+
+    loadingMsg.style.display = "none";
+    askBtn.disabled = false;
+  }
+
+  askBtn.addEventListener("click", askCouncil);
+</script>
+
+</body>
+</html>
